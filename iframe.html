@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FOCUS MASTER + FACE ANALYSIS</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/vision_bundle.mjs" type="module"></script>
+
+  <style>
+    :root {
+      --ui-accent: #00e5ff;
+      --ui-danger: #ff3b30;
+      --ui-warning: #ffb100;
+      --font-code: 'Consolas', 'Courier New', monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #fff;
+      font-family: var(--font-code);
+      overflow: hidden;
+    }
+
+    .game-bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .game-bg-frame {
+      position: absolute;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      display: block;
+      background: transparent;
+    }
+
+    .viewport {
+    position: fixed;
+    top: 24px;
+    left: 24px;
+    width: 280px;
+    height: 170px;
+    z-index: 20;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgba(0,0,0,0.16);
+    box-shadow:
+        0 18px 50px rgba(0,0,0,0.45),
+        inset 0 0 0 1px rgba(255,255,255,0.04);
+    backdrop-filter: blur(8px);
+}
+    #webcam {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      filter: contrast(1.1) brightness(0.6);
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    #temp-filter {
+      position: fixed;
+      inset: 0;
+      z-index: 14;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      transition: background 1.5s ease;
+    }
+
+    .sys-header {
+    position: fixed;
+    top: 206px;
+    left: 24px;
+    z-index: 22;
+    width: 280px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    background: rgba(0,0,0,0.34);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 16px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+}
+
+    .sys-row {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 6px 0;
+    }
+
+    .sys-row + .sys-row {
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .sys-label {
+      font-size: 9px;
+      letter-spacing: 1.6px;
+      opacity: 0.55;
+      text-transform: uppercase;
+    }
+
+    .sys-value {
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      color: rgba(255,255,255,0.92);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .risk-hud {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      width: min(760px, 54vw);
+      display: flex;
+      gap: 12px;
+      padding: 12px 14px;
+      background: rgba(0,0,0,0.34);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 35px rgba(0,0,0,0.25);
+    }
+
+    .risk-item {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      border-left: 2px solid rgba(0,229,255,0.45);
+    }
+
+    .risk-label {
+      font-size: 9px;
+      opacity: 0.6;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .risk-value {
+      font-size: 20px;
+      font-weight: bold;
+      color: var(--ui-accent);
+      white-space: nowrap;
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      width: min(760px, 54vw);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+
+    button {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 10px 25px;
+      cursor: pointer;
+      text-transform: uppercase;
+      font-size: 10px;
+      backdrop-filter: blur(10px);
+      transition: 0.2s;
+      letter-spacing: 2px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      font-family: var(--font-code);
+    }
+
+    button:hover {
+      background: #fff;
+      color: #000;
+    }
+
+    button.active {
+      background: var(--ui-accent);
+      color: #000;
+      border-color: var(--ui-accent);
+    }
+
+    .disclaimer {
+      position: fixed;
+      bottom: 16px;
+      right: 20px;
+      font-size: 8px;
+      opacity: 0.35;
+      text-align: right;
+      z-index: 22;
+      padding: 8px 10px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+    }
+
+    @media (max-width: 1200px) {
+    .viewport {
+        width: 250px;
+        height: 150px;
+    }
+
+    .sys-header {
+        top: 184px;
+        left: 24px;
+        width: 250px;
+        border-radius: 16px;
+    }
+
+    .risk-hud {
+        top: auto;
+        bottom: 108px;
+        left: 24px;
+        right: 24px;
+        width: auto;
+        transform: none;
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .controls {
+        width: calc(100% - 48px);
+        left: 24px;
+        right: 24px;
+        transform: none;
+    }
+}
+  </style>
+</head>
+<body>
+
+<div class="game-bg-layer">
+  <iframe
+    id="game-frame"
+    src="./游戏.html"
+    title="focus-game"
+    class="game-bg-frame"
+    frameborder="0"
+    allowfullscreen>
+  </iframe>
+</div>
+
+<div id="temp-filter"></div>
+
+<header class="sys-header">
+  <div class="sys-row">
+    <span class="sys-label">System Node</span>
+    <span class="sys-value">NEURAL_ARCH_07</span>
+  </div>
+  <div class="sys-row">
+    <span class="sys-label">Bio Status</span>
+    <span class="sys-value" id="status-val">AWAITING</span>
+  </div>
+  <div class="sys-row">
+    <span class="sys-label">Session State</span>
+    <span class="sys-value" id="session-state">IDLE</span>
+  </div>
+  <div class="sys-row">
+    <span class="sys-label">Local Time</span>
+    <span class="sys-value" id="clock">00:00:00</span>
+  </div>
+</header>
+
+<div class="risk-hud">
+  <div class="risk-item">
+    <div class="risk-label">Fatigue Risk Index</div>
+    <div id="fatigue-score" class="risk-value">0</div>
+  </div>
+  <div class="risk-item">
+    <div class="risk-label">Focus Risk Score</div>
+    <div id="focus-score" class="risk-value">0</div>
+  </div>
+  <div class="risk-item">
+    <div class="risk-label">Mind-Wandering Count</div>
+    <div id="mind-count" class="risk-value">0</div>
+  </div>
+  <div class="risk-item">
+    <div class="risk-label">Analysis State</div>
+    <div id="state-text" class="risk-value" style="font-size:16px;">OPTIMIZING...</div>
+  </div>
+</div>
+
+<div class="viewport">
+  <video id="webcam" autoplay playsinline></video>
+  <canvas id="overlay"></canvas>
+</div>
+
+<div class="controls">
+  <button id="start-btn">Connect Probe</button>
+  <button id="demo-btn">Demo Mode</button>
+  <button id="stop-btn">Stop Scan</button>
+  <button onclick="location.reload()">Restart System</button>
+</div>
+
+<div class="disclaimer">
+  * Session-level face monitoring summary will be merged into the game result screen.<br>
+  MONITORING: EYE_TRACK / HEAD_POSE / PERCLOS / DISTRACTION_EVENTS
+</div>
+
+<script type="module">
+  import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/vision_bundle.mjs";
+
+  let faceLandmarker;
+  let webcamRunning = false;
+  let isDemo = false;
+
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("overlay");
+  const ctx = canvas.getContext("2d");
+  const gameFrame = document.getElementById("game-frame");
+
+  let metrics = {
+    fatigue: 0,
+    focusRisk: 0,
+    ear: 0,
+    gazeX: 0,
+    gazeY: 0,
+    perclos: 0,
+    pitch: 0,
+    yaw: 0,
+    history: []
+  };
+
+  let session = {
+    active: false,
+    player: "",
+    startedAt: null,
+    endedAt: null,
+    samples: [],
+    distractionCount: 0,
+    fatigueAlertCount: 0,
+    lastDistracted: false,
+    lastFatigued: false
+  };
+
+  async function init() {
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+    );
+    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numFaces: 1
+    });
+    document.getElementById("status-val").innerText = "READY";
+  }
+
+  function startAnalysisSession(player) {
+    session = {
+      active: true,
+      player: player || "UNKNOWN",
+      startedAt: Date.now(),
+      endedAt: null,
+      samples: [],
+      distractionCount: 0,
+      fatigueAlertCount: 0,
+      lastDistracted: false,
+      lastFatigued: false
+    };
+    document.getElementById("session-state").innerText = "RUNNING";
+  }
+
+  function endAnalysisSession() {
+    session.active = false;
+    session.endedAt = Date.now();
+    document.getElementById("session-state").innerText = "COMPLETE";
+    return buildSessionConclusion();
+  }
+
+  function recordSessionSample() {
+    if (!session.active) return;
+
+    const sample = {
+      t: Date.now(),
+      fatigue: metrics.fatigue,
+      focusRisk: metrics.focusRisk,
+      perclos: metrics.perclos,
+      yaw: metrics.yaw,
+      pitch: metrics.pitch,
+      gazeX: metrics.gazeX
+    };
+    session.samples.push(sample);
+
+    const distracted = metrics.focusRisk >= 45 || Math.abs(metrics.yaw) >= 18 || Math.abs(metrics.gazeX) >= 18;
+    const fatigued = metrics.fatigue >= 60 || metrics.perclos >= 0.28;
+
+    if (distracted && !session.lastDistracted) {
+      session.distractionCount += 1;
+    }
+    if (fatigued && !session.lastFatigued) {
+      session.fatigueAlertCount += 1;
+    }
+
+    session.lastDistracted = distracted;
+    session.lastFatigued = fatigued;
+  }
+
+  function buildSessionConclusion() {
+    const samples = session.samples;
+    if (!samples.length) {
+      return {
+        focusLabel: "No face data",
+        distractionCount: 0,
+        fatigueAlertCount: 0,
+        avgFatigue: 0,
+        avgFocusRisk: 0,
+        conclusion: "No valid face-tracking data was recorded during the game."
+      };
+    }
+
+    const avgFatigue = Math.round(samples.reduce((s, x) => s + x.fatigue, 0) / samples.length);
+    const avgFocusRisk = Math.round(samples.reduce((s, x) => s + x.focusRisk, 0) / samples.length);
+    const avgPerclos = samples.reduce((s, x) => s + x.perclos, 0) / samples.length;
+
+    let focusLabel = "Focused";
+    let conclusion = "The player remained focused for most of the session.";
+
+    if (session.distractionCount >= 8 || avgFocusRisk >= 48) {
+      focusLabel = "Frequently distracted";
+      conclusion = "The player showed repeated off-task attention shifts and frequent mind-wandering.";
+    } else if (session.distractionCount >= 4 || avgFocusRisk >= 30) {
+      focusLabel = "Partially focused";
+      conclusion = "The player was mostly engaged but showed several distraction episodes.";
+    }
+
+    if (session.fatigueAlertCount >= 4 || avgFatigue >= 55 || avgPerclos >= 0.25) {
+      conclusion += " Fatigue signals also increased during the task.";
+    }
+
+    return {
+      focusLabel,
+      distractionCount: session.distractionCount,
+      fatigueAlertCount: session.fatigueAlertCount,
+      avgFatigue,
+      avgFocusRisk,
+      conclusion
+    };
+  }
+
+  async function renderLoop() {
+    if (!webcamRunning || isDemo) return;
+
+    const results = faceLandmarker.detectForVideo(video, performance.now());
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+      const landmarks = results.faceLandmarks[0];
+      computeDetailedMetrics(landmarks);
+      drawNeuralMesh(landmarks);
+      drawEyeHUD(landmarks);
+      document.getElementById("status-val").innerText = "TRACKING";
+    } else {
+      document.getElementById("status-val").innerText = "LOST CONTACT";
+      metrics.focusRisk = Math.min(100, metrics.focusRisk + 0.2);
+    }
+
+    recordSessionSample();
+    updateVibeMode();
+    updateHUD();
+    requestAnimationFrame(renderLoop);
+  }
+
+  function computeDetailedMetrics(landmarks) {
+    const dist = (p1, p2) => Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+
+    const earL = (dist(landmarks[160], landmarks[144]) + dist(landmarks[158], landmarks[153])) / (2 * dist(landmarks[33], landmarks[133]));
+    const earR = (dist(landmarks[385], landmarks[380]) + dist(landmarks[387], landmarks[373])) / (2 * dist(landmarks[362], landmarks[263]));
+    metrics.ear = (earL + earR) / 2;
+
+    const leftIris = landmarks[468];
+    const orbitCenter = {
+      x: (landmarks[362].x + landmarks[263].x) / 2,
+      y: (landmarks[362].y + landmarks[263].y) / 2
+    };
+
+    metrics.gazeX = (leftIris.x - orbitCenter.x) * 500;
+    metrics.gazeY = (leftIris.y - orbitCenter.y) * 500;
+    metrics.pitch = (landmarks[1].y - landmarks[152].y + 0.18) * 100;
+    metrics.yaw = (landmarks[234].x - landmarks[454].x + 0.5) * 100;
+
+    const isClosed = metrics.ear < 0.22;
+    metrics.history.push({ t: Date.now(), c: isClosed });
+    if (metrics.history.length > 60) metrics.history.shift();
+    metrics.perclos = metrics.history.filter(h => h.c).length / metrics.history.length;
+
+    metrics.fatigue = Math.min(100, Math.max(0, (metrics.perclos * 400) + (Math.max(0, metrics.pitch) * 1.5)));
+    metrics.focusRisk = Math.min(100, Math.max(0, (Math.abs(metrics.yaw) * 0.8) + (Math.abs(metrics.gazeX) * 0.5)));
+  }
+
+  function fixCoords(pt) {
+    return { x: (1 - pt.x) * canvas.width, y: pt.y * canvas.height };
+  }
+
+  function drawNeuralMesh(landmarks) {
+    const netPoints = [10, 152, 234, 454, 1, 33, 263];
+    ctx.strokeStyle = metrics.fatigue > 70 ? "rgba(255,59,48,0.22)" : "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 0; i < netPoints.length; i++) {
+      for (let j = i + 1; j < netPoints.length; j++) {
+        const p1 = fixCoords(landmarks[netPoints[i]]);
+        const p2 = fixCoords(landmarks[netPoints[j]]);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+    }
+    ctx.stroke();
+  }
+
+  function drawEyeHUD(landmarks) {
+    [468, 473].forEach(idx => {
+      const p = fixCoords(landmarks[idx]);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 18, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+  }
+
+  function updateVibeMode() {
+    const filter = document.getElementById("temp-filter");
+    if (metrics.fatigue > 40) {
+      const p = (metrics.fatigue - 40) / 60;
+      filter.style.background = `rgba(255, 130, 0, ${p * 0.25})`;
+    } else {
+      filter.style.background = "transparent";
+    }
+  }
+
+  function updateHUD() {
+    document.getElementById("fatigue-score").innerText = Math.round(metrics.fatigue);
+    document.getElementById("focus-score").innerText = Math.round(metrics.focusRisk);
+    document.getElementById("mind-count").innerText = session.distractionCount;
+
+    let state = "Focused";
+    let color = "var(--ui-accent)";
+
+    if (metrics.fatigue > 70) {
+      state = "Fatigue rising";
+      color = "var(--ui-danger)";
+    } else if (metrics.focusRisk > 60) {
+      state = "High distraction";
+      color = "var(--ui-warning)";
+    } else if (metrics.focusRisk > 30) {
+      state = "Minor drift";
+    }
+
+    const stateEl = document.getElementById("state-text");
+    stateEl.innerText = state;
+    stateEl.style.color = color;
+  }
+
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+
+    if (data.type === "GAME_SESSION_START") {
+      startAnalysisSession(data.player || "UNKNOWN");
+    }
+
+    if (data.type === "GAME_SESSION_END") {
+      const result = endAnalysisSession();
+      gameFrame.contentWindow.postMessage({
+        type: "FACE_ANALYSIS_RESULT",
+        payload: result
+      }, "*");
+    }
+  });
+
+  document.getElementById("start-btn").onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 1280, height: 720 }
+      });
+      video.srcObject = stream;
+      video.onloadedmetadata = () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        webcamRunning = true;
+        isDemo = false;
+        document.getElementById("start-btn").classList.add("active");
+        document.getElementById("demo-btn").classList.remove("active");
+        renderLoop();
+      };
+    } catch (e) {
+      alert("Camera access failed.");
+    }
+  };
+
+  document.getElementById("demo-btn").onclick = () => {
+    isDemo = true;
+    webcamRunning = false;
+    document.getElementById("demo-btn").classList.add("active");
+    document.getElementById("start-btn").classList.remove("active");
+
+    const simulate = () => {
+      if (!isDemo) return;
+      metrics.fatigue = 35 + Math.sin(Date.now() / 1500) * 25;
+      metrics.focusRisk = 20 + Math.random() * 45;
+      metrics.perclos = Math.max(0, metrics.fatigue / 350);
+      metrics.pitch = 5 + Math.sin(Date.now() / 1800) * 10;
+      metrics.yaw = Math.random() * 18 - 9;
+      metrics.gazeX = Math.random() * 24 - 12;
+      recordSessionSample();
+      updateHUD();
+      updateVibeMode();
+      requestAnimationFrame(simulate);
+    };
+    simulate();
+  };
+
+  document.getElementById("stop-btn").onclick = () => {
+    webcamRunning = false;
+    isDemo = false;
+    if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+    document.querySelectorAll(".controls button").forEach(b => b.classList.remove("active"));
+    document.getElementById("status-val").innerText = "SUSPENDED";
+    document.getElementById("session-state").innerText = "IDLE";
+  };
+
+  setInterval(() => {
+    document.getElementById("clock").innerText = new Date().toLocaleTimeString();
+  }, 1000);
+
+  init();
+</script>
+</body>
+</html>

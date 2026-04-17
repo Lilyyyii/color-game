@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Focus Master</title>
+  <style>
+    :root {
+      --primary: #6d5dfc;
+      --success: #00c48c;
+      --error: #ff5f57;
+      --text: #263238;
+      --muted: #6b7a86;
+      --panel: rgba(255, 255, 255, 0.92);
+      --glass: rgba(255, 255, 255, 0.18);
+      --glass-strong: rgba(255, 255, 255, 0.58);
+      --shadow: 0 20px 60px rgba(0,0,0,0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Avenir", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.5s ease;
+      background: linear-gradient(135deg, #28d3b6 0%, #18c1aa 100%);
+      color: var(--text);
+      position: relative;
+    }
+
+    body.gray  { background: linear-gradient(135deg, #d6dde2 0%, #b7c4cc 100%); --accent: #2d3436; }
+    body.red   { background: linear-gradient(135deg, #ffb2aa 0%, #ff7c78 100%); --accent: #d63031; }
+    body.green { background: linear-gradient(135deg, #69f0c4 0%, #13c58b 100%); --accent: #007e58; }
+    body.blue  { background: linear-gradient(135deg, #9fefff 0%, #63b6ff 100%); --accent: #007fd6; }
+
+    #game-card {
+      width: min(980px, 74vw);
+      min-width: 820px;
+      height: 72vh;
+      max-height: 640px;
+      background: var(--panel);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 42px;
+      box-shadow: var(--shadow);
+      display: flex;
+      position: relative;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .display-section {
+      flex: 1.2;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid rgba(0,0,0,0.05);
+      padding: 30px 34px;
+    }
+
+    .dashboard {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding: 14px 18px;
+      border-radius: 24px;
+      background: rgba(0,0,0,0.06);
+    }
+
+    .stat-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .stat-group.center { align-items: center; }
+    .stat-group.right { align-items: flex-end; }
+
+    .label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .value {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+
+    .viewport {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px 10px 0;
+    }
+
+    #hint {
+      font-size: 15px;
+      font-weight: 800;
+      opacity: 0.65;
+      margin-bottom: 16px;
+      min-height: 24px;
+    }
+
+    #main-char {
+      font-size: 132px;
+      font-weight: 900;
+      color: var(--accent);
+      filter: drop-shadow(0 10px 15px rgba(0,0,0,0.1));
+      min-height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -2px;
+    }
+
+    .input-indicator {
+      display: flex;
+      gap: 14px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      min-height: 24px;
+    }
+
+    .dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.1);
+      transition: all 0.25s ease;
+    }
+
+    .dot.filled {
+      background: var(--accent);
+      transform: scale(1.2);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .control-section {
+      flex: 0.88;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.32);
+      padding: 30px;
+    }
+
+    .keyboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      width: 100%;
+      max-width: 310px;
+      transition: all 0.35s cubic-bezier(0.19, 1, 0.22, 1);
+    }
+
+    .keyboard.off {
+      opacity: 0.18;
+      pointer-events: none;
+      transform: scale(0.94);
+    }
+
+    .btn {
+      height: 68px;
+      border-radius: 20px;
+      border: none;
+      background: white;
+      font-size: 25px;
+      font-weight: 900;
+      color: var(--text);
+      box-shadow: 0 6px 0 rgba(0,0,0,0.08);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+
+    .btn:hover { background: #f5f7fa; }
+
+    .btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.1);
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.98);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 42px;
+      text-align: center;
+      border-radius: 42px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .btn-main {
+      padding: 18px 62px;
+      background: linear-gradient(135deg, #36d7ff 0%, #3a8bff 100%);
+      color: white;
+      border-radius: 26px;
+      border: none;
+      font-size: 20px;
+      font-weight: 900;
+      box-shadow: 0 16px 30px rgba(58,139,255,0.28);
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 1px;
+    }
+
+    .btn-main:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 20px 35px rgba(58,139,255,0.34);
+    }
+
+    .player-input {
+      width: 300px;
+      height: 54px;
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 18px;
+      padding: 0 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(255,255,255,0.95);
+      margin-bottom: 18px;
+      outline: none;
+      text-align: center;
+    }
+
+    .player-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(109,93,252,0.12);
+    }
+
+    .success-badge {
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #31e6b7 0%, #0fcf92 100%);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 56px;
+      font-weight: 900;
+      box-shadow: 0 18px 40px rgba(15,207,146,0.28);
+      margin-bottom: 20px;
+    }
+
+    .final-title {
+      font-size: 46px;
+      font-weight: 900;
+      color: #1f2d3d;
+      margin-bottom: 10px;
+      letter-spacing: -1px;
+    }
+
+    .final-subtitle {
+      font-size: 18px;
+      color: #61707c;
+      margin-bottom: 24px;
+      line-height: 1.7;
+      max-width: 700px;
+    }
+
+    .final-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 14px;
+      width: min(760px, 100%);
+      margin-bottom: 26px;
+    }
+
+    .final-stat {
+      background: rgba(12, 34, 56, 0.05);
+      border-radius: 20px;
+      padding: 16px 14px;
+    }
+
+    .final-stat .k {
+      font-size: 11px;
+      font-weight: 800;
+      color: #6d7a86;
+      letter-spacing: 1.2px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .final-stat .v {
+      font-size: 28px;
+      font-weight: 900;
+      color: #23313f;
+    }
+
+    .final-message {
+      font-size: 20px;
+      font-weight: 800;
+      color: #3a4955;
+      margin-bottom: 28px;
+    }
+
+    #break-screen .break-chip {
+      display: inline-flex;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(54, 215, 255, 0.14);
+      color: #2387b8;
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+
+    #break-timer {
+      font-size: 84px;
+      font-weight: 900;
+      color: #1f8bff;
+      line-height: 1;
+      margin: 12px 0;
+    }
+
+    #analysis-panel {
+  position: fixed;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  width: 220px;
+  height: 72vh;
+  max-height: 640px;
+  background: rgba(255,255,255,0.16);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 30px;
+  border: 1px solid rgba(255,255,255,0.28);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.08);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 1;
+}
+    .panel-head {
+      margin-bottom: 12px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1.4px;
+      color: #183640;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .panel-subtitle {
+      font-size: 11px;
+      color: rgba(24,54,64,0.75);
+      line-height: 1.45;
+    }
+
+    .mini-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .mini-card {
+      background: rgba(255,255,255,0.42);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .mini-card .k {
+      font-size: 10px;
+      font-weight: 800;
+      color: #6a7a80;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .mini-card .v {
+      font-size: 16px;
+      font-weight: 900;
+      color: #21313b;
+    }
+
+    .bars-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .bars-wrap::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    .bars-wrap::-webkit-scrollbar-thumb {
+      background: rgba(50,80,90,0.2);
+      border-radius: 999px;
+    }
+
+    .bar-card {
+      background: rgba(255,255,255,0.52);
+      border-radius: 16px;
+      padding: 12px 10px;
+      margin-bottom: 10px;
+    }
+
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .bar-name {
+      font-size: 12px;
+      font-weight: 900;
+      color: #20303a;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .bar-score {
+      font-size: 12px;
+      font-weight: 900;
+      color: #2c6df5;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(0,0,0,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    .fill-gray { background: linear-gradient(90deg, #5f6f7a 0%, #2f3d46 100%); }
+    .fill-red { background: linear-gradient(90deg, #ff8f87 0%, #ff4d4f 100%); }
+    .fill-green { background: linear-gradient(90deg, #3ee6a8 0%, #08b86f 100%); }
+    .fill-blue { background: linear-gradient(90deg, #49d7ff 0%, #317dff 100%); }
+
+    .bar-meta {
+      font-size: 10px;
+      color: #5b6a73;
+      line-height: 1.55;
+    }
+
+    .empty-analysis {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #5f6d75;
+      font-size: 12px;
+      line-height: 1.7;
+      padding: 20px 8px;
+    }
+
+    @keyframes pulse {
+      0%   { transform: scale(1); opacity: 1; }
+      50%  { transform: scale(1.08); opacity: 0.85; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .anim-pulse {
+      animation: pulse 0.75s ease-in-out;
+    }
+
+    .shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-14px); }
+      75% { transform: translateX(14px); }
+    }
+
+    @media (max-width: 1280px) {
+  #analysis-panel {
+    display: none;
+  }
+
+  #game-card {
+    width: min(980px, 94vw);
+    min-width: auto;
+  }
+    }
+  </style>
+</head>
+<body class="gray">
+  <div id="game-card">
+    <div class="display-section">
+      <div class="dashboard">
+        <div class="stat-group">
+          <span class="label">Score</span>
+          <span id="score" class="value">000</span>
+        </div>
+        <div class="stat-group center">
+          <span id="world-tag" class="label">Random Color</span>
+          <span id="combo" class="value" style="color: var(--primary); font-size: 24px;">x0</span>
+        </div>
+        <div class="stat-group right">
+          <span class="label">Time Left</span>
+          <span id="stage" class="value">8:00</span>
+        </div>
+      </div>
+
+      <div class="viewport">
+        <div id="hint">Ready to begin</div>
+        <div id="main-char"></div>
+        <div class="input-indicator" id="dots"></div>
+      </div>
+    </div>
+
+    <div class="control-section">
+      <div class="keyboard off" id="kb">
+        <button class="btn" onclick="tap(1)">1</button>
+        <button class="btn" onclick="tap(2)">2</button>
+        <button class="btn" onclick="tap(3)">3</button>
+        <button class="btn" onclick="tap(4)">4</button>
+        <button class="btn" onclick="tap(5)">5</button>
+        <button class="btn" onclick="tap(6)">6</button>
+        <button class="btn" onclick="tap(7)">7</button>
+        <button class="btn" onclick="tap(8)">8</button>
+        <button class="btn" onclick="tap(9)">9</button>
+        <button class="btn" onclick="back()" style="background:#dfe6e9; font-size:16px; color:#636e72;">BACK</button>
+        <button class="btn" onclick="tap(0)">0</button>
+        <button class="btn" onclick="submit()" style="background:linear-gradient(135deg,#36d7ff 0%,#3a8bff 100%); color:#fff; font-size:16px;">OK</button>
+      </div>
+    </div>
+
+    <div id="start-screen" class="screen">
+      <h1 style="font-size: 50px; margin-bottom: 14px; letter-spacing: -1px; color:#21313b;">FOCUS MASTER</h1>
+      <input id="player-name" class="player-input" type="text" placeholder="Enter Participant ID" maxlength="20" />
+      <p style="opacity: 0.78; margin-bottom: 36px; line-height: 1.9; max-width: 520px; color:#4f606c;">
+        Memorize the numbers shown on randomly changing background colors.<br>
+        Total task duration is 8 minutes, with 3 breaks of 15 seconds each.<br>
+        After completion, the panel on the right shows focus performance for each color.
+      </p>
+      <button class="btn-main" onclick="initGame()">START CHALLENGE</button>
+    </div>
+
+    <div id="break-screen" class="screen hidden">
+      <div class="break-chip">BREAK TIME</div>
+      <h2 id="break-title" style="font-size: 38px; margin: 0 0 10px; color:#21313b;">Take a Short Break</h2>
+      <p id="break-desc" style="opacity: 0.75; margin: 0 0 12px; line-height: 1.8; color:#5d6a74;">
+        Relax for a moment. The next section will start automatically in 15 seconds.
+      </p>
+      <div id="break-timer">15</div>
+      <p style="opacity: 0.62; margin-top: 10px; color:#697882;">Get ready for the next round</p>
+    </div>
+
+    <div id="end-screen" class="screen hidden">
+      <div class="success-badge">✓</div>
+      <div class="final-title">MISSION COMPLETE</div>
+      <div class="final-subtitle" id="final-subtitle">
+        The session is complete. Your performance summary is shown below.
+      </div>
+
+      <div class="final-grid">
+        <div class="final-stat">
+          <div class="k">Participant</div>
+          <div class="v" id="final-player">-</div>
+        </div>
+        <div class="final-stat">
+          <div class="k">Final Score</div>
+          <div class="v" id="final-score">0</div>
+        </div>
+        <div class="final-stat">
+          <div class="k">Total Trials</div>
+          <div class="v" id="final-rounds">0</div>
+        </div>
+        <div class="final-stat">
+          <div class="k">Accuracy</div>
+          <div class="v" id="final-accuracy">0%</div>
+        </div>
+      </div>
+
+      <div class="final-message" id="final-message">Stable focus performance. Well done.</div>
+      <button class="btn-main" onclick="backToStart()">NEXT PARTICIPANT</button>
+    </div>
+  </div>
+
+  <aside id="analysis-panel">
+    <div class="panel-head">
+      <div class="panel-title">Focus Analysis</div>
+      <div class="panel-subtitle">Each bar shows estimated focus strength under a specific color condition.</div>
+    </div>
+
+    <div class="mini-cards">
+      <div class="mini-card">
+        <div class="k">Players</div>
+        <div class="v" id="summary-players">0</div>
+      </div>
+      <div class="mini-card">
+        <div class="k">Runs</div>
+        <div class="v" id="summary-runs">0</div>
+      </div>
+    </div>
+
+    <div id="bars-wrap" class="bars-wrap">
+      <div class="empty-analysis">Complete one full session to generate color-based focus bars.</div>
+    </div>
+  </aside>
+
+  <script>
+    const CONFIG = {
+      worlds: [
+        { id: 'gray', label: 'GRAY', fillClass: 'fill-gray' },
+        { id: 'red', label: 'RED', fillClass: 'fill-red' },
+        { id: 'green', label: 'GREEN', fillClass: 'fill-green' },
+        { id: 'blue', label: 'BLUE', fillClass: 'fill-blue' }
+      ],
+      difficulty: [3, 5, 6, 7, 8],
+      totalDurationSeconds: 480,
+      breakSeconds: 15,
+      breakTriggersSeconds: [120, 240, 360],
+      showDigitMs: 780,
+      hideDigitMs: 220,
+      readyMs: 650
+    };
+
+    const state = {
+      score: 0,
+      combo: 0,
+      bestCombo: 0,
+      seq: [],
+      userIn: [],
+      phase: 'waiting',
+      roundStartAt: 0,
+      sessionStartAt: 0,
+      sessionTimerId: null,
+      breakTimerId: null,
+      currentPlayer: '',
+      currentRunLogs: [],
+      runs: [],
+      totalRounds: 0,
+      currentWorld: null,
+      worldStats: [],
+      triggeredBreaks: [],
+      onBreak: false,
+      finished: false
+    };
+
+    const UI = {
+      body: document.body,
+      char: document.getElementById('main-char'),
+      dots: document.getElementById('dots'),
+      score: document.getElementById('score'),
+      combo: document.getElementById('combo'),
+      stage: document.getElementById('stage'),
+      world: document.getElementById('world-tag'),
+      kb: document.getElementById('kb'),
+      hint: document.getElementById('hint'),
+      startScreen: document.getElementById('start-screen'),
+      breakScreen: document.getElementById('break-screen'),
+      breakTitle: document.getElementById('break-title'),
+      breakDesc: document.getElementById('break-desc'),
+      breakTimer: document.getElementById('break-timer'),
+      endScreen: document.getElementById('end-screen'),
+      finalPlayer: document.getElementById('final-player'),
+      finalScore: document.getElementById('final-score'),
+      finalRounds: document.getElementById('final-rounds'),
+      finalAccuracy: document.getElementById('final-accuracy'),
+      finalMessage: document.getElementById('final-message'),
+      finalSubtitle: document.getElementById('final-subtitle'),
+      playerName: document.getElementById('player-name'),
+      barsWrap: document.getElementById('bars-wrap'),
+      summaryPlayers: document.getElementById('summary-players'),
+      summaryRuns: document.getElementById('summary-runs')
+    };
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function clearSessionTimer() {
+      if (state.sessionTimerId) {
+        clearInterval(state.sessionTimerId);
+        state.sessionTimerId = null;
+      }
+    }
+
+    function clearBreakTimer() {
+      if (state.breakTimerId) {
+        clearInterval(state.breakTimerId);
+        state.breakTimerId = null;
+      }
+    }
+
+    function formatClock(totalSeconds) {
+      const sec = Math.max(0, totalSeconds);
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatShortSeconds(ms) {
+      const sec = ms / 1000;
+      return `${sec.toFixed(sec >= 10 ? 1 : 2)}s`;
+    }
+
+    function getElapsedSeconds() {
+      return Math.floor((Date.now() - state.sessionStartAt) / 1000);
+    }
+
+    function getRemainingMs() {
+      const elapsed = Date.now() - state.sessionStartAt;
+      return Math.max(0, CONFIG.totalDurationSeconds * 1000 - elapsed);
+    }
+
+    function getRemainingSeconds() {
+      return Math.ceil(getRemainingMs() / 1000);
+    }
+
+    function getRandomWorld() {
+      const idx = Math.floor(Math.random() * CONFIG.worlds.length);
+      return CONFIG.worlds[idx];
+    }
+
+    function updateMainTimer() {
+      UI.stage.innerText = formatClock(getRemainingSeconds());
+    }
+
+    function resetRunState() {
+      clearSessionTimer();
+      clearBreakTimer();
+
+      state.score = 0;
+      state.combo = 0;
+      state.bestCombo = 0;
+      state.seq = [];
+      state.userIn = [];
+      state.phase = 'waiting';
+      state.roundStartAt = 0;
+      state.sessionStartAt = 0;
+      state.currentRunLogs = [];
+      state.totalRounds = 0;
+      state.currentWorld = null;
+      state.worldStats = CONFIG.worlds.map(world => ({
+        id: world.id,
+        label: world.label,
+        fillClass: world.fillClass,
+        rounds: 0,
+        success: 0,
+        totalMs: 0,
+        focusScore: 0
+      }));
+      state.triggeredBreaks = [];
+      state.onBreak = false;
+      state.finished = false;
+
+      UI.score.innerText = '000';
+      UI.combo.innerText = 'x0';
+      UI.stage.innerText = '8:00';
+      UI.char.innerText = '';
+      UI.char.style.color = '';
+      UI.hint.innerText = 'Ready to begin';
+      UI.dots.innerHTML = '';
+      UI.kb.classList.add('off');
+      UI.world.innerText = 'Random Color';
+      UI.breakScreen.classList.add('hidden');
+    }
+
+    function initGame() {
+      const name = (UI.playerName.value || '').trim();
+      if (!name) {
+        alert('Please enter a participant ID');
+        UI.playerName.focus();
+        return;
+      }
+
+      resetRunState();
+      state.currentPlayer = name;
+      state.sessionStartAt = Date.now();
+
+      UI.startScreen.classList.add('hidden');
+      UI.endScreen.classList.add('hidden');
+
+      document.removeEventListener('keydown', handleKeyboard);
+      document.addEventListener('keydown', handleKeyboard);
+
+      startSessionTimer();
+      playRound();
+    }
+
+    function backToStart() {
+      clearSessionTimer();
+      clearBreakTimer();
+      resetRunState();
+      UI.endScreen.classList.add('hidden');
+      UI.startScreen.classList.remove('hidden');
+      UI.playerName.value = '';
+      UI.playerName.focus();
+    }
+
+    function startSessionTimer() {
+      clearSessionTimer();
+      updateMainTimer();
+
+      state.sessionTimerId = setInterval(() => {
+        if (state.finished) {
+          clearSessionTimer();
+          return;
+        }
+
+        updateMainTimer();
+
+        if (!state.onBreak) {
+          const elapsedSec = getElapsedSeconds();
+          const nextBreak = CONFIG.breakTriggersSeconds.find(sec => !state.triggeredBreaks.includes(sec) && elapsedSec >= sec);
+          if (nextBreak) {
+            state.triggeredBreaks.push(nextBreak);
+            startBreak();
+            return;
+          }
+        }
+
+        if (getRemainingMs() <= 0) {
+          clearSessionTimer();
+          showEnd();
+        }
+      }, 250);
+    }
+
+    function startBreak() {
+      state.onBreak = true;
+      state.phase = 'break';
+      UI.kb.classList.add('off');
+      UI.breakScreen.classList.remove('hidden');
+      UI.breakTitle.innerText = `Break ${state.triggeredBreaks.length}`;
+      UI.breakDesc.innerText = 'Relax for a moment. The next section will continue automatically in 15 seconds.';
+
+      let remain = CONFIG.breakSeconds;
+      UI.breakTimer.innerText = remain;
+
+      clearBreakTimer();
+      state.breakTimerId = setInterval(() => {
+        remain--;
+        UI.breakTimer.innerText = remain;
+
+        if (remain <= 0) {
+          clearBreakTimer();
+          UI.breakScreen.classList.add('hidden');
+          state.onBreak = false;
+          if (getRemainingMs() <= 0) {
+            showEnd();
+          } else {
+            playRound();
+          }
+        }
+      }, 1000);
+    }
+
+    function handleKeyboard(e) {
+      if (!UI.startScreen.classList.contains('hidden') && e.key === 'Enter') {
+        initGame();
+        return;
+      }
+
+      if (state.phase !== 'typing') return;
+
+      if (e.key >= '0' && e.key <= '9') {
+        tap(Number(e.key));
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        back();
+      } else if (e.key === 'Enter') {
+        submit();
+      }
+    }
+
+    function updateDots() {
+      const dots = UI.dots.querySelectorAll('.dot');
+      dots.forEach((d, i) => {
+        d.className = i < state.userIn.length ? 'dot filled' : 'dot';
+      });
+    }
+
+    function tap(n) {
+      if (state.phase !== 'typing' || state.userIn.length >= state.seq.length) return;
+
+      state.userIn.push(n);
+      updateDots();
+
+      if (state.userIn.length === state.seq.length) {
+        state.phase = 'judging';
+        setTimeout(submit, 260);
+      }
+    }
+
+    function back() {
+      if (state.phase !== 'typing' || state.userIn.length === 0) return;
+      state.userIn.pop();
+      updateDots();
+      UI.char.style.opacity = '0.45';
+      setTimeout(() => { UI.char.style.opacity = '1'; }, 100);
+    }
+
+    async function playRound() {
+      if (state.finished || state.onBreak || getRemainingMs() <= 0) {
+        if (getRemainingMs() <= 0) showEnd();
+        return;
+      }
+
+      state.currentWorld = getRandomWorld();
+      const world = state.currentWorld;
+      const difficultyIndex = state.totalRounds % CONFIG.difficulty.length;
+      const len = CONFIG.difficulty[difficultyIndex];
+
+      state.seq = [];
+      state.userIn = [];
+      state.phase = 'showing';
+
+      UI.body.className = world.id;
+      UI.world.innerText = `${world.label} · TRIAL ${state.totalRounds + 1}`;
+      UI.hint.innerText = `Memorize these ${len} digits`;
+      UI.char.innerText = '';
+      UI.char.style.color = '';
+      UI.dots.innerHTML = '';
+      UI.kb.classList.add('off');
+
+      await sleep(CONFIG.readyMs);
+
+      if (state.finished || state.onBreak || getRemainingMs() <= 0) {
+        if (getRemainingMs() <= 0) showEnd();
+        return;
+      }
+
+      state.seq = Array.from({ length: len }, () => Math.floor(Math.random() * 10));
+
+      for (const num of state.seq) {
+        if (state.finished || state.onBreak || getRemainingMs() <= 0) {
+          if (getRemainingMs() <= 0) showEnd();
+          return;
+        }
+
+        UI.char.innerText = num;
+        UI.char.classList.add('anim-pulse');
+        await sleep(CONFIG.showDigitMs);
+        UI.char.innerText = '';
+        UI.char.classList.remove('anim-pulse');
+        await sleep(CONFIG.hideDigitMs);
+      }
+
+      if (state.finished || state.onBreak || getRemainingMs() <= 0) {
+        if (getRemainingMs() <= 0) showEnd();
+        return;
+      }
+
+      state.phase = 'typing';
+      state.roundStartAt = Date.now();
+      UI.hint.innerText = 'Enter the number sequence';
+      UI.char.innerText = '?';
+      UI.kb.classList.remove('off');
+
+      for (let i = 0; i < len; i++) {
+        const d = document.createElement('div');
+        d.className = 'dot';
+        UI.dots.appendChild(d);
+      }
+    }
+
+    function addRoundLog(success, durationMs) {
+      const world = state.currentWorld;
+
+      state.currentRunLogs.push({
+        player: state.currentPlayer,
+        trial: state.totalRounds + 1,
+        worldId: world.id,
+        worldLabel: world.label,
+        success,
+        durationMs
+      });
+
+      const stat = state.worldStats.find(item => item.id === world.id);
+      if (stat) {
+        stat.rounds += 1;
+        if (success) stat.success += 1;
+        stat.totalMs += durationMs;
+      }
+    }
+
+    function submit() {
+      if (state.phase !== 'typing' && state.phase !== 'judging') return;
+
+      state.phase = 'result';
+      UI.kb.classList.add('off');
+
+      const isCorrect = state.userIn.join('') === state.seq.join('');
+      const durationMs = Date.now() - state.roundStartAt;
+
+      addRoundLog(isCorrect, durationMs);
+
+      if (isCorrect) {
+        state.combo++;
+        state.bestCombo = Math.max(state.bestCombo, state.combo);
+        state.score += (state.seq.length * 10) + (state.combo * 5);
+        UI.char.innerText = '✓';
+        UI.char.style.color = 'var(--success)';
+        UI.hint.innerText = 'Correct. Get ready for the next trial';
+      } else {
+        state.combo = 0;
+        UI.char.innerText = '✕';
+        UI.char.style.color = 'var(--error)';
+        UI.char.classList.add('shake');
+        UI.hint.innerText = `Incorrect. Correct answer: ${state.seq.join('')}`;
+      }
+
+      state.totalRounds++;
+      UI.score.innerText = state.score.toString().padStart(3, '0');
+      UI.combo.innerText = `x${state.combo}`;
+
+      setTimeout(() => {
+        UI.char.classList.remove('shake');
+        UI.char.style.color = '';
+
+        if (state.finished) return;
+        if (state.onBreak) return;
+        if (getRemainingMs() <= 0) {
+          showEnd();
+        } else {
+          playRound();
+        }
+      }, isCorrect ? 700 : 1100);
+    }
+
+    function computeFocusScores() {
+      state.worldStats.forEach(stat => {
+        if (!stat.rounds) {
+          stat.focusScore = 0;
+          return;
+        }
+
+        const accuracy = (stat.success / stat.rounds) * 100;
+        const avgMs = stat.totalMs / stat.rounds;
+        const speedScore = Math.max(0, Math.min(100, 100 - ((avgMs - 2500) / 40)));
+        const mix = (accuracy * 0.72) + (speedScore * 0.28);
+        stat.focusScore = Math.round(Math.max(0, Math.min(100, mix)));
+      });
+    }
+
+    function renderAnalysisBars(perColorStats = null) {
+      const stats = perColorStats || state.worldStats;
+
+      if (!stats.some(item => item.rounds > 0)) {
+        UI.barsWrap.innerHTML = `<div class="empty-analysis">Complete one full session to generate color-based focus bars.</div>`;
+        return;
+      }
+
+      UI.barsWrap.innerHTML = stats.map(stat => {
+        const accuracy = stat.rounds ? Math.round((stat.success / stat.rounds) * 100) : 0;
+        const avgMs = stat.rounds ? Math.round(stat.totalMs / stat.rounds) : 0;
+        return `
+          <div class="bar-card">
+            <div class="bar-top">
+              <div class="bar-name">${stat.label}</div>
+              <div class="bar-score">${stat.focusScore}</div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill ${stat.fillClass}" style="width:${stat.focusScore}%"></div>
+            </div>
+            <div class="bar-meta">
+              Trials ${stat.rounds} · Accuracy ${accuracy}%<br>
+              Avg Response ${avgMs ? formatShortSeconds(avgMs) : '0s'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveCurrentPlayerRun() {
+      const logs = state.currentRunLogs.slice();
+      const total = logs.length;
+      const successCount = logs.filter(item => item.success).length;
+      const accuracy = total ? Math.round((successCount / total) * 100) : 0;
+      const avgMs = total ? Math.round(logs.reduce((sum, item) => sum + item.durationMs, 0) / total) : 0;
+
+      const perColorStats = state.worldStats.map(item => ({
+        id: item.id,
+        label: item.label,
+        fillClass: item.fillClass,
+        rounds: item.rounds,
+        success: item.success,
+        totalMs: item.totalMs,
+        focusScore: item.focusScore
+      }));
+
+      state.runs.push({
+        player: state.currentPlayer,
+        finalScore: state.score,
+        bestCombo: state.bestCombo,
+        totalRounds: total,
+        successCount,
+        accuracy,
+        avgMs,
+        finishedAt: Date.now(),
+        perColorStats
+      });
+
+      UI.summaryPlayers.innerText = new Set(state.runs.map(item => item.player)).size;
+      UI.summaryRuns.innerText = state.runs.length;
+      renderAnalysisBars(perColorStats);
+    }
+
+    function getFinalMessage(score, accuracy) {
+      if (score > 1800 || accuracy >= 80) {
+        return 'Excellent performance. Overall focus remained very strong.';
+      }
+      if (score > 1300 || accuracy >= 65) {
+        return 'Good performance. Focus stayed stable despite changing color conditions.';
+      }
+      if (score > 900 || accuracy >= 50) {
+        return 'Moderate performance with room for improvement.';
+      }
+      return 'More practice may help improve sustained focus under changing visual conditions.';
+    }
+
+    function showEnd() {
+      if (state.finished) return;
+      state.finished = true;
+
+      clearSessionTimer();
+      clearBreakTimer();
+      UI.breakScreen.classList.add('hidden');
+      UI.endScreen.classList.remove('hidden');
+      UI.kb.classList.add('off');
+
+      computeFocusScores();
+
+      const total = state.currentRunLogs.length;
+      const successCount = state.currentRunLogs.filter(item => item.success).length;
+      const accuracy = total ? Math.round((successCount / total) * 100) : 0;
+
+      UI.finalPlayer.innerText = state.currentPlayer || '-';
+      UI.finalScore.innerText = state.score;
+      UI.finalRounds.innerText = total;
+      UI.finalAccuracy.innerText = `${accuracy}%`;
+      UI.finalMessage.innerText = getFinalMessage(state.score, accuracy);
+      UI.finalSubtitle.innerText = 'Challenge completed. The panel on the right now shows focus analysis for each color condition.';
+
+      saveCurrentPlayerRun();
+    }
+
+    renderAnalysisBars();
+  </script>
+</body>
+</html>
